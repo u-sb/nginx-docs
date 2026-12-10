@@ -7,6 +7,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
     {
+        date: "Dec 10, 2026",
+        items: [
+            "Upgrade nginx to 1.31.11",
+            "Upgrade OpenSSL to 4.0.4"
+        ]
+    },
+    {
         date: "Nov 25, 2026",
         items: [
             "Upgrade nginx to 1.31.10"

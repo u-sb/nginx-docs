@@ -1,0 +1,64 @@
+---
+title: nginx 1.31.11
+excerpt: A security release. nginx 1.31.11 fixes six CVEs, including a use-after-free when discarding request bodies and a TLS 1.3 keepalive crash, and the bundled OpenSSL moves to 4.0.4, which fixes sixteen more.
+date: 2026-12-10
+tags: [nginx, OpenSSL, Release, Security]
+---
+
+Upstream released [nginx 1.31.11](https://nginx.org/en/CHANGES) on December 9, 2026, and the n.wtf packages are now published for all [supported Debian and Ubuntu releases](/install/). Six of the upstream changes are security fixes. The statically linked OpenSSL also moves to 4.0.4, which is a security release too, so upgrade soon and make sure nginx is restarted afterwards.
+
+## Security fixes in nginx
+
+From the [upstream changelog](https://nginx.org/en/CHANGES), with the affected versions from the [nginx security advisories](https://nginx.org/en/security_advisories.html):
+
+- A use-after-free in a worker process if a subrequest was created while the request body was being discarded ([CVE-2026-137663](https://nvd.nist.gov/vuln/detail/CVE-2026-137663)), affecting 0.8.21 through 1.31.10.
+- A segmentation fault in a worker process with TLS 1.3 if a connection switched to the keepalive state with a pending write operation ([CVE-2026-141128](https://nvd.nist.gov/vuln/detail/CVE-2026-141128)), affecting 1.13.0 through 1.31.10.
+- A buffer overflow in a worker process with the `underscores_in_headers` directive while proxying a specially crafted request to FastCGI, SCGI, or uwsgi backends ([CVE-2026-141132](https://nvd.nist.gov/vuln/detail/CVE-2026-141132)), affecting 1.23.0 through 1.31.10.
+- Uninitialized worker memory could be disclosed to a client via the `$document_root` variable if `root` or `alias` used variables that might contain null characters ([CVE-2026-141133](https://nvd.nist.gov/vuln/detail/CVE-2026-141133)), affecting 0.7.44 through 1.31.10.
+- A use-after-free in a worker process with HTTP/3 and OCSP stapling or the `ssl_ocsp` directive ([CVE-2026-141135](https://nvd.nist.gov/vuln/detail/CVE-2026-141135)), affecting 1.25.0 through 1.31.10.
+- A buffer overflow in a worker process while processing a specially crafted mp4 file with `ngx_http_mp4_module` ([CVE-2026-141138](https://nvd.nist.gov/vuln/detail/CVE-2026-141138)), affecting 1.21.4 through 1.31.10.
+
+The first two reach the most configs: request bodies are discarded all the time, and TLS 1.3 with keepalive is the default for most sites. The rest need something specific. `underscores_in_headers` is off by default, so that fix only matters if you turned it on and pass requests to `fastcgi_pass`, `scgi_pass` or `uwsgi_pass`, which covers PHP-FPM setups. The `$document_root` fix applies if `root` or `alias` contains variables. The OCSP fix applies if you serve [HTTP/3](/modules/http3/) and also use `ssl_stapling` or `ssl_ocsp` from the [SSL module](/modules/ssl/). The [MP4 module](/modules/mp4/) is compiled into these packages, but it only handles requests in locations with `mp4;`.
+
+On the stable branch, all six fixes are in 1.30.9.
+
+## Other changes upstream
+
+- A request might be handled incorrectly if a `root` directive evaluated to an empty value.
+- A bug fix in flow control in the [HTTP/2 module](/modules/http2/).
+- A worker could segfault when using the `$ssl_curve` variable with OpenSSL prior to 3.5.0 if no session was established yet. These packages bundle OpenSSL 4.0, so this one does not apply here.
+- The `worker_shutdown_timeout` directive might not work during Auth-Wait in the [mail proxy](/modules/mail/).
+- Bug fixes and improvements in the resolver and in HTTP/3.
+
+The [GitHub release](https://github.com/nginx/nginx/releases/tag/release-1.31.11) lists the individual commits behind these, including length limits for names in DNS queries and responses and several QUIC path handling fixes.
+
+## OpenSSL 4.0.4
+
+The packages now link [OpenSSL 4.0.4](https://github.com/openssl/openssl/blob/openssl-4.0/CHANGES.md), released December 1, 2026. It fixes sixteen CVEs. None is rated High; three are Moderate and the rest are Low.
+
+Two of the Moderate ones are in Encrypted Client Hello: a server name verification bypass after `HelloRetryRequest` ([CVE-2026-120665](https://nvd.nist.gov/vuln/detail/CVE-2026-120665)) and unbounded memory growth in the ECH transcript buffer from repeated `ClientHello`s ([CVE-2026-123780](https://nvd.nist.gov/vuln/detail/CVE-2026-123780)). They only matter if ECH is configured. The third is a heap buffer overflow when re-encoding cached ASN.1 items above `INT_MAX` ([CVE-2026-120667](https://nvd.nist.gov/vuln/detail/CVE-2026-120667)).
+
+Among the Low fixes, an out-of-bounds read in TLS 1.3 key-share processing with the Suite B flag ([CVE-2026-35190](https://nvd.nist.gov/vuln/detail/CVE-2026-35190)) and the relative CRL distribution point fix for X.509 verification ([CVE-2026-121482](https://nvd.nist.gov/vuln/detail/CVE-2026-121482)) are in code a TLS server runs. Several more are in OpenSSL's QUIC stack: fragment reassembly, retransmitted `CRYPTO` frames, `RETIRE_CONNECTION_ID` queueing, rejected streams and peer detection. nginx has its own QUIC implementation and uses OpenSSL for the TLS handshake, so these mostly matter to other software built on OpenSSL's QUIC. The remaining ones cover AES-GCM-SIV, AES-SIV, CMS, PEM parsing and DANE clients.
+
+## Changes
+
+- Upgrade nginx to 1.31.11
+- Upgrade OpenSSL to 4.0.4
+
+## How to upgrade
+
+```bash
+sudo apt update
+sudo apt full-upgrade
+
+nginx -v
+# nginx version: nginx-n.wtf/1.31.11
+```
+
+To check the bundled OpenSSL, run `nginx -V` and look for `built with OpenSSL 4.0.4 1 Dec 2026` on the third line.
+
+A configuration reload does not replace the running executable, so confirm the workers are running the new binary. If `systemctl status nginx` shows a start time from before the upgrade, run `sudo systemctl restart nginx`.
+
+The module set and configure arguments are the same as in 1.31.10.
+
+Not on the repository yet? The [install page](/install/) has extrepo, one-line, DEB822, and Docker instructions.
